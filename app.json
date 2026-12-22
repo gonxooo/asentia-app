@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Asentia",
+    "slug": "asentia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gonpome.FacturaCheck2",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": ""
+    },
+    "extra": {
+      "eas": {
+        "projectId": "1d3f8388-4d25-4db0-8dde-9bdaec51536f"
+      }
+    },
+    "plugins": [
+      "expo-sharing"
+    ]
+  }
+}
