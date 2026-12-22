@@ -357,6 +357,12 @@ export default function App() {
               {detailItem.importe && <DataRow label="Total" value={detailItem.importe} highlight />}
               <DataRow label="Enviado" value={detailItem.fecha} last />
             </View>
+            {detailItem.uri && (
+              <TouchableOpacity style={styles.btnPrimary} onPress={() => downloadImage(detailItem)} activeOpacity={0.85}>
+                <Feather name="download" size={18} color="#fff" />
+                <Text style={styles.btnPrimaryText}>Descargar documento</Text>
+              </TouchableOpacity>
+            )}
           {isAdmin && (
               <TouchableOpacity style={styles.btnDelete} onPress={() => borrarFactura(detailItem)} activeOpacity={0.85}>
                 <Feather name="trash-2" size={18} color={COLORS.danger} />
