@@ -19,6 +19,15 @@ const PROXY_URL = USE_PRODUCTION
   : 'http://localhost:8787';
 // ═══════════════════════════════════════════
 
+async function llamarProxy(ruta, body) {
+  const { data: { session } } = await supabase.auth.getSession();
+  return fetch(PROXY_URL + ruta, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+    body: JSON.stringify(body),
+  });
+}
+
 const COLORS = {
   bg: '#F6F8FB', card: '#FFFFFF',
   primary: '#1E40AF', primaryLight: '#3B5BDB', primaryDark: '#1A348F',
@@ -197,59 +206,7 @@ export default function App() {
   const analyzeInvoice = async (asset) => {
     setLoading(true); setResult(null);
     try {
-      const response = await fetch(PROXY_URL, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-6', max_tokens: 1000,
-        messages: [{ role: 'user', content: [
-            asset.esPDF
-              ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: asset.base64 } }
-              : { type: 'image', source: { type: 'base64', media_type: asset.mimeType || 'image/jpeg', data: asset.base64 } },
-            { type: 'text', text: `Eres un experto en fiscalidad española (RD 1619/2012 y normativa de la Agencia Tributaria). Analiza este documento.
-
-═══ PASO 1: COMPRUEBA LA CALIDAD DE LA IMAGEN ═══
-Antes de clasificar, evalúa si la imagen es legible. Si tiene CUALQUIERA de estos problemas que impidan leer los datos con seguridad, NO la clasifiques y marca "calidad_ok": false:
-- Borrosa o desenfocada
-- Demasiado oscura o con poca luz
-- Reflejos o brillos que tapan texto
-- Cortada (falta una parte del documento, no se ve completo)
-- Muy inclinada o torcida
-- Texto ilegible por cualquier motivo
-
-Si la calidad es buena y se leen los datos, marca "calidad_ok": true y continúa.
-
-═══ PASO 2: CLASIFICA EL DOCUMENTO ═══
-
-VÁLIDOS (deducibles):
-- "factura_completa": Factura ordinaria con NIF de emisor Y destinatario, base imponible, IVA desglosado.
-- "factura_simplificada": Antiguo "ticket". CIF del emisor, importe e IVA. Válida para justificar gasto. Si incluye NIF y domicilio del destinatario, deduce IVA completo.
-- "factura_rectificativa": Indica "rectificativa" y referencia a factura anterior.
-- "factura_recapitulativa": Agrupa varias operaciones de un periodo.
-
-NO VÁLIDOS (no deducibles):
-- "factura_proforma": Contiene "PROFORMA"/"PRO-FORMA". Borrador previo SIN validez fiscal. Nº suele estar "[Pendiente]". NUNCA deducible.
-- "presupuesto": "Presupuesto", "Cotización" u "Oferta".
-- "albaran": Nota de entrega. No es factura.
-- "pedido": Confirmación de pedido.
-- "recibo": Justificante de pago sin desglose fiscal.
-- "ticket_no_fiscal": Ticket SIN CIF del emisor o SIN IVA.
-- "no_valida": Plantilla vacía, importes a cero, u otro caso.
-
-REGLAS:
-1. "PROFORMA" en cualquier parte → factura_proforma, NO válida.
-2. Nº "Pendiente"/"Borrador" → NO válida.
-3. El TÍTULO es la pista principal.
-4. Factura simplificada (restaurante/comercio con CIF e IVA) SÍ válida aunque no tenga destinatario.
-5. Albarán NO deducible aunque tenga precios.
-Responde SOLO con JSON sin markdown ni backticks:
-{"calidad_ok":true/false,"problema_calidad":"descripción breve del problema y qué mejorar, o null","clasificacion":"tipo_exacto o null si calidad mala","es_valida":true/false,"deduce_iva":true/false,"emisor":"nombre o null","cif_emisor":"cif o null","numero_factura":"num o null","fecha":"fecha o null","importe_total":"importe o null","desglose_iva":[{"base":"base imponible","tipo":"porcentaje de IVA (ej: 21)","cuota":"cuota de IVA"}],"cuenta_contable":"número de cuenta del PGC (ej: 628)","cuenta_nombre":"nombre de la cuenta (ej: Suministros)","aviso":"matices o null","motivo_invalida":"razón si no válida o null"}
-
-Para "desglose_iva": incluye una entrada por cada tipo de IVA distinto que aparezca en la factura (una factura puede tener 21%, 10% y/o 4% a la vez). Si solo hay un tipo, pon una sola entrada. Si no puedes leer el desglose, pon un array vacío [].
-
-Para "cuenta_contable" y "cuenta_nombre": según el tipo de gasto de la factura, asigna la cuenta del Plan General Contable español que corresponda. Cuentas más comunes: 600 (Compras mercaderías), 601 (Materias primas), 621 (Arrendamientos), 622 (Reparaciones), 623 (Servicios profesionales), 624 (Transportes), 625 (Seguros), 626 (Servicios bancarios), 627 (Publicidad), 628 (Suministros: luz/agua/gas/teléfono/internet), 629 (Otros servicios: material oficina, etc.). Elige la más adecuada. Si no puedes determinarla, pon "629" como genérica. Si la factura NO es válida/deducible, pon null en ambos campos.` }
-          ]}]
-        })
-      });
+      const response = await llamarProxy('/', { mimeType: asset.mimeType || 'image/jpeg', data: asset.base64 });
       if (!response.ok) { if (response.status === 429) throw new Error('rate'); throw new Error('server'); }
       const data = await response.json();
       const text = data.content?.map(b => b.text || '').join('') || '';
@@ -277,17 +234,13 @@ Para "cuenta_contable" y "cuenta_nombre": según el tipo de gasto de la factura,
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw new Error('No se ha podido verificar tu sesión. Cierra sesión y vuelve a entrar.');
-      const { data: perfilData, error: perfilError } = await supabase.from('perfiles').select('gestoria_id, gestorias(email_destino)').eq('id', user.id).single();
+      const { data: perfilData, error: perfilError } = await supabase.from('perfiles').select('gestoria_id').eq('id', user.id).single();
       if (perfilError || !perfilData) throw new Error('Tu usuario no está vinculado a ninguna gestoría.');
-      const emailDestino = perfilData.gestorias?.email_destino || null;
       const fileName = `${perfilData.gestoria_id}/${Date.now()}.jpg`;
       const imageBytes = decode(image.base64);
       const { error: uploadError } = await supabase.storage.from('facturas').upload(fileName, imageBytes, { contentType: 'image/jpeg' });
       if (uploadError) throw uploadError;
-      const response = await fetch(PROXY_URL + '/send', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: image.base64, mimeType: image.mimeType || 'image/jpeg', datos: result, destinatario: emailDestino }),
-      });
+      const response = await llamarProxy('/send', { imageBase64: image.base64, datos: result });
       if (!response.ok) throw new Error('email');
       const { error: dbError } = await supabase.from('facturas').insert({
         gestoria_id: perfilData.gestoria_id, cliente_id: user.id,
