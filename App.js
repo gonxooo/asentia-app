@@ -236,9 +236,10 @@ export default function App() {
       if (userError || !user) throw new Error('No se ha podido verificar tu sesión. Cierra sesión y vuelve a entrar.');
       const { data: perfilData, error: perfilError } = await supabase.from('perfiles').select('gestoria_id').eq('id', user.id).single();
       if (perfilError || !perfilData) throw new Error('Tu usuario no está vinculado a ninguna gestoría.');
-      const fileName = `${perfilData.gestoria_id}/${Date.now()}.jpg`;
+      const esPDF = image.mimeType === 'application/pdf';
+      const fileName = `${perfilData.gestoria_id}/${Date.now()}.${esPDF ? 'pdf' : 'jpg'}`;
       const imageBytes = decode(image.base64);
-      const { error: uploadError } = await supabase.storage.from('facturas').upload(fileName, imageBytes, { contentType: 'image/jpeg' });
+      const { error: uploadError } = await supabase.storage.from('facturas').upload(fileName, imageBytes, { contentType: esPDF ? 'application/pdf' : 'image/jpeg' });
       if (uploadError) throw uploadError;
       const response = await llamarProxy('/send', { imageBase64: image.base64, datos: result });
       if (!response.ok) throw new Error('email');
@@ -264,7 +265,7 @@ export default function App() {
     try {
       if (Platform.OS === 'web') { window.open(item.uri, '_blank'); }
       else {
-        const fileUri = FileSystem.cacheDirectory + `factura-${item.id}.jpg`;
+        const fileUri = FileSystem.cacheDirectory + `factura-${item.id}.${item.imagen_url?.endsWith('.pdf') ? 'pdf' : 'jpg'}`;
         const { uri } = await FileSystem.downloadAsync(item.uri, fileUri);
         if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri);
         else alert('No se puede compartir en este dispositivo');

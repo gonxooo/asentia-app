@@ -33,3 +33,4 @@ En `App.js`, `USE_PRODUCTION` decide si se usa el worker en la nube o uno local 
 - `Login.js` — autenticación con Supabase
 - `AdminPanel.js` — panel del asesor
 - `supabase.js` — cliente de Supabase
+- `sql/permisos_por_cliente.sql` — permisos ya aplicados en Supabase (cada cliente ve solo lo suyo)
